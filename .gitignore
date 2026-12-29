@@ -1,0 +1,16 @@
+node_modules/
+data/
+dist/
+*.log
+.DS_Store
+.env
+desktop/node_modules/
+desktop/dist/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/*.jks
+android/*.keystore
+*.apk
+*.exe

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>hirrim</title>
+    <link rel="stylesheet" href="launcher.css" />
+  </head>
+  <body>
+    <div class="hirrim-area">hirrim</div>
+    <header class="brand-block">
+      <h1>ChaMak</h1>
+      <p id="subtitle-preview" class="subtitle">Kartal</p>
+      <p class="location-pill">Konum: Ankara/Etlik</p>
+    </header>
+    <main class="panel">
+      <h2>Giriş</h2>
+      <form id="connect-form">
+        <label>
+          Sunucu adresi
+          <input id="server-input" type="text" placeholder="http://127.0.0.1:3000" required />
+        </label>
+        <label>
+          Alt başlık
+          <select id="subtitle-select">
+            <option>Kartal</option>
+            <option>Kürşad Efe</option>
+            <option>Aize</option>
+            <option>Şerife Mina</option>
+          </select>
+        </label>
+        <p id="error" class="error" hidden></p>
+        <button type="submit">Bağlan</button>
+      </form>
+    </main>
+    <script src="launcher.js"></script>
+  </body>
+</html>

@@ -1,0 +1,43 @@
+{
+  "name": "hirrim-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "hirrim Windows istemcisi",
+  "main": "main.js",
+  "author": "hirrim",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win portable --x64"
+  },
+  "build": {
+    "appId": "app.hirrim.desktop",
+    "productName": "hirrim",
+    "copyright": "hirrim",
+    "directories": {
+      "output": "dist"
+    },
+    "compression": "store",
+    "files": [
+      "main.js",
+      "preload.js",
+      "launcher.html",
+      "launcher.js",
+      "launcher.css"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "hirrim.exe",
+      "signAndEditExecutable": false
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  }
+}

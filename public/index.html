@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <title>hirrim</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23171a21'/><path d='M7 9h18v11H13l-6 5V9z' fill='%236ea8ff'/></svg>" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <div class="hirrim-area" role="banner">hirrim</div>
+
+      <header class="brand-block">
+        <h1>ChaMak</h1>
+        <p id="brand-subtitle" class="subtitle">Kartal</p>
+        <p class="location-pill">Konum: Ankara/Etlik</p>
+      </header>
+
+      <main class="app">
+        <section id="login-view" class="panel login-panel">
+          <h2>Giriş</h2>
+          <form id="login-form" autocomplete="off">
+            <label>
+              Görünen ad
+              <input
+                id="username"
+                name="username"
+                type="text"
+                autocomplete="off"
+                maxlength="16"
+                placeholder="Kısa bir ad"
+                required
+              />
+            </label>
+            <label>
+              Aile kodu
+              <input
+                id="family-code"
+                name="familyCode"
+                type="text"
+                autocomplete="off"
+                maxlength="16"
+                required
+              />
+            </label>
+            <label>
+              Sunucu adresi
+              <input
+                id="server-input"
+                name="server"
+                type="text"
+                inputmode="url"
+                autocomplete="url"
+                placeholder="http://127.0.0.1:3000"
+                required
+              />
+            </label>
+            <label>
+              Alt başlık
+              <select id="subtitle-select" name="subtitle"></select>
+            </label>
+            <p class="lead">E-posta veya kayıt yok. Kısa bir ad ve aile kodu yeter.</p>
+            <p id="login-error" class="error" hidden></p>
+            <button type="submit">Giriş yap</button>
+          </form>
+        </section>
+
+        <section id="chat-view" class="panel chat-panel" hidden>
+          <header class="chat-header">
+            <div>
+              <h2>ChaMak</h2>
+              <p id="chat-subtitle" class="subtitle">Kartal</p>
+            </div>
+            <div class="chat-header-right">
+              <span class="location-text">Ankara/Etlik</span>
+              <button id="logout-btn" type="button" class="ghost">Çıkış</button>
+            </div>
+          </header>
+
+          <div class="chat-tools">
+            <p id="presence" class="presence">Bağlantı kuruluyor…</p>
+            <div class="chat-tool-buttons">
+              <button id="job-btn" type="button" class="ghost">İş</button>
+              <button id="call-btn" type="button" class="ghost">Görüntülü ara</button>
+            </div>
+          </div>
+          <p id="peer-name" class="sr-only">Karşı taraf</p>
+          <div id="job-alert" class="job-alert" hidden>
+            <strong>İş zamanı</strong>
+            <p id="job-alert-text"></p>
+            <button id="job-alert-close" type="button">Tamam</button>
+          </div>
+
+          <div id="job-panel" class="job-panel" hidden>
+            <h3>Yeni iş</h3>
+            <form id="job-form">
+              <label>
+                İş adı
+                <input id="job-title" type="text" maxlength="60" placeholder="Örn. Ödev" required />
+              </label>
+              <label>
+                Tarih ve saat
+                <input id="job-at" type="datetime-local" required />
+              </label>
+              <label>
+                Kime
+                <select id="job-who">
+                  <option value="me">Bana</option>
+                  <option value="peer">Karşı tarafa</option>
+                  <option value="both">İkimize</option>
+                </select>
+              </label>
+              <p class="job-note">Saati gelince uyarı çıkar. E-posta yok.</p>
+              <p id="job-error" class="error" hidden></p>
+              <div class="job-actions">
+                <button type="submit">Kaydet</button>
+                <button id="job-close" type="button" class="ghost">Kapat</button>
+              </div>
+            </form>
+            <div id="job-list" class="job-list"></div>
+          </div>
+
+          <div id="messages" class="messages" aria-live="polite"></div>
+
+          <form id="composer" class="composer">
+            <label class="sr-only" for="message-input">Mesaj</label>
+            <input
+              id="message-input"
+              type="text"
+              maxlength="2000"
+              placeholder="Mesaj yazın"
+            />
+            <button id="voice-btn" type="button" class="ghost">Ses</button>
+            <button id="photo-btn" type="button" class="ghost">Foto</button>
+            <button id="camera-btn" type="button" class="ghost">Kamera</button>
+            <button type="submit">Gönder</button>
+          </form>
+          <input id="photo-input" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/*" hidden />
+          <input id="camera-input" type="file" accept="image/*" capture="environment" hidden />
+          <p class="photo-limit">Fotoğraf en fazla 2 MB olabilir.</p>
+          <p id="chat-error" class="error" hidden></p>
+
+          <div id="call-panel" class="call-panel" hidden>
+            <p id="call-status">Görüntülü arama</p>
+            <div class="call-videos">
+              <video id="remote-video" autoplay playsinline></video>
+              <video id="local-video" autoplay playsinline muted></video>
+            </div>
+            <div class="call-actions">
+              <button id="call-accept" type="button" hidden>Kabul et</button>
+              <button id="call-reject" type="button" class="ghost" hidden>Reddet</button>
+              <button id="call-hangup" type="button">Kapat</button>
+            </div>
+            <p class="call-note">Görüntülü arama aynı yerel ağda çalışır. Ücretli aktarma sunucusu yoktur.</p>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script src="/app.js"></script>
+  </body>
+</html>

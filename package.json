@@ -1,0 +1,19 @@
+{
+  "name": "hirrim",
+  "version": "1.0.0",
+  "private": true,
+  "description": "hirrim — ChaMak iki kişilik sohbet",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/run.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}
