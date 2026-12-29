@@ -44,7 +44,6 @@ function startServer(dataDir) {
       PORT: String(PORT),
       HOST: "127.0.0.1",
       DATA_DIR: dataDir,
-      CHAT_FAMILY_CODE: "AILE42",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -69,11 +68,11 @@ async function stopServer(child) {
   if (child.exitCode === null) child.kill("SIGKILL");
 }
 
-async function login(username, password) {
+async function login(username, extra = {}) {
   const response = await fetch(`${BASE}/api/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: username, familyCode: password }),
+    body: JSON.stringify({ name: username, ...extra }),
   });
   const body = await response.json().catch(() => ({}));
   return { status: response.status, body };
@@ -157,15 +156,15 @@ async function main() {
   try {
     await waitForHealth();
 
-    const badPass = await login("ayse", "yanlis");
-    assert(badPass.status === 401, "Yanlış aile kodu 401 olmalı");
+    const badName = await login("");
+    assert(badName.status === 400, "Boş ad 400 olmalı");
 
-    const user1 = await login("ayse", "AILE42");
-    const user2 = await login("mehmet", "AILE42");
+    const user1 = await login("ayse");
+    const user2 = await login("mehmet", { familyCode: "yoksayilir" });
     assert(user1.status === 200 && user1.body.token, "Birinci kullanıcı giriş yapamadı");
     assert(user2.status === 200 && user2.body.token, "İkinci kullanıcı giriş yapamadı");
 
-    const third = await login("ucuncu", "AILE42");
+    const third = await login("ucuncu");
     assert(third.status === 403, `Üçüncü kullanıcı 403 beklenirdi, gelen: ${third.status}`);
     assert(
       String(third.body.error || "").includes("iki kişi"),
@@ -175,7 +174,7 @@ async function main() {
     const register = await fetch(`${BASE}/api/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "ucuncu", familyCode: "AILE42" }),
+      body: JSON.stringify({ name: "ucuncu" }),
     });
     assert(register.status === 403, "Kayıt uç noktası kapalı olmalı");
 
@@ -347,8 +346,8 @@ async function main() {
     server = startServer(dataDir);
     await waitForHealth();
 
-    const again1 = await login("ayse", "AILE42");
-    const again2 = await login("mehmet", "AILE42");
+    const again1 = await login("ayse");
+    const again2 = await login("mehmet");
     assert(again1.status === 200 && again2.status === 200, "Yeniden başlatınca giriş başarısız");
 
     const historyResponse = await fetch(`${BASE}/api/messages`, {
@@ -374,7 +373,7 @@ async function main() {
     );
     client1b.ws.close();
 
-    const thirdAgain = await login("ucuncu", "AILE42");
+    const thirdAgain = await login("ucuncu");
     assert(thirdAgain.status === 403, "Yeniden başlatınca da üçüncü kullanıcı reddedilmeli");
 
     console.log("Tüm testler geçti.");

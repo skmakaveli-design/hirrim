@@ -4,7 +4,6 @@ const {
   app,
   BrowserWindow,
   ipcMain,
-  globalShortcut,
   session,
   shell,
   Tray,
@@ -16,45 +15,10 @@ const { spawnSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 
-const SUBTITLES = ["Kartal", "Kürşad Efe", "Aize", "Şerife Mina"];
-const DEFAULT_SUBTITLE = "Kartal";
-
-function configPath() {
-  return path.join(app.getPath("userData"), "chamak-client.json");
-}
+const SERVER_URL = "https://hirrim.onrender.com";
 
 function jobsPath() {
   return path.join(app.getPath("userData"), "hirrim-jobs.json");
-}
-
-function readConfig() {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(configPath(), "utf8"));
-    return {
-      server: typeof parsed.server === "string" ? parsed.server : "http://127.0.0.1:3000",
-      subtitle: SUBTITLES.includes(parsed.subtitle) ? parsed.subtitle : DEFAULT_SUBTITLE,
-    };
-  } catch {
-    return { server: "http://127.0.0.1:3000", subtitle: DEFAULT_SUBTITLE };
-  }
-}
-
-function writeConfig(next) {
-  const current = readConfig();
-  const merged = {
-    server: typeof next.server === "string" && next.server.trim() ? next.server.trim() : current.server,
-    subtitle: SUBTITLES.includes(next.subtitle) ? next.subtitle : current.subtitle,
-  };
-  fs.mkdirSync(path.dirname(configPath()), { recursive: true });
-  fs.writeFileSync(configPath(), JSON.stringify(merged, null, 2));
-  return merged;
-}
-
-function normalizeServer(value) {
-  let next = String(value || "").trim();
-  if (!next) next = "http://127.0.0.1:3000";
-  if (!/^https?:\/\//i.test(next)) next = `http://${next}`;
-  return next.replace(/\/+$/, "");
 }
 
 function trayIcon() {
@@ -118,6 +82,7 @@ function scheduleWindowsTask(job) {
 let mainWindow;
 let tray;
 let quitting = false;
+let retryTimer = null;
 const timers = new Map();
 const shown = new Set();
 
@@ -165,6 +130,30 @@ function syncJobs(jobs) {
   }
 }
 
+function clearRetryTimer() {
+  if (retryTimer) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+}
+
+function loadServer() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  clearRetryTimer();
+  mainWindow.loadURL(SERVER_URL).catch(() => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.loadFile(path.join(__dirname, "loading.html")).catch(() => {});
+    scheduleRetry();
+  });
+}
+
+function scheduleRetry() {
+  clearRetryTimer();
+  retryTimer = setTimeout(() => {
+    loadServer();
+  }, 4000);
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 980,
@@ -181,16 +170,33 @@ function createWindow() {
     },
   });
 
-  mainWindow.loadFile(path.join(__dirname, "launcher.html"));
+  mainWindow.webContents.on("did-fail-load", (_event, errorCode, _desc, validatedURL, isMainFrame) => {
+    if (!isMainFrame || errorCode === -3) return;
+    if (String(validatedURL || "").startsWith("file:")) return;
+    mainWindow.loadFile(path.join(__dirname, "loading.html")).catch(() => {});
+    scheduleRetry();
+  });
+
+  mainWindow.webContents.on("did-finish-load", () => {
+    const current = mainWindow.webContents.getURL();
+    if (current.startsWith(SERVER_URL)) {
+      clearRetryTimer();
+    }
+    mainWindow.setTitle("hirrim");
+  });
+
   mainWindow.on("page-title-updated", (event) => {
     event.preventDefault();
     mainWindow.setTitle("hirrim");
   });
+
   mainWindow.on("close", (event) => {
     if (quitting) return;
     event.preventDefault();
     mainWindow.hide();
   });
+
+  loadServer();
 }
 
 function createTray() {
@@ -199,6 +205,13 @@ function createTray() {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "hirrim'i aç", click: showWindow },
+      {
+        label: "Yenile",
+        click: () => {
+          showWindow();
+          loadServer();
+        },
+      },
       {
         label: "Çıkış",
         click: () => {
@@ -228,19 +241,12 @@ if (!gotLock) {
     session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
       callback(
         permission === "media" ||
-          permission === "mediaKeySystem" ||
-          permission === "notifications"
+          permission === "notifications" ||
+          permission === "audioCapture" ||
+          permission === "videoCapture"
       );
     });
-    session.defaultSession.setPermissionCheckHandler((_wc, permission) => {
-      return (
-        permission === "media" ||
-        permission === "mediaKeySystem" ||
-        permission === "notifications"
-      );
-    });
-    ipcMain.handle("chamak:get-config", () => readConfig());
-    ipcMain.handle("chamak:save-config", (_event, next) => writeConfig(next || {}));
+
     ipcMain.handle("chamak:sync-jobs", (_event, jobs) => {
       syncJobs(jobs);
       return { ok: true };
@@ -249,26 +255,9 @@ if (!gotLock) {
       showToast(title);
       return { ok: true };
     });
-    ipcMain.handle("chamak:open-server", async (_event, payload) => {
-      const config = writeConfig({
-        server: normalizeServer(payload?.server),
-        subtitle: payload?.subtitle,
-      });
-      const target = new URL(config.server);
-      target.searchParams.set("subtitle", config.subtitle);
-      target.searchParams.set("server", config.server);
-      try {
-        await mainWindow.loadURL(target.toString());
-      } catch (error) {
-        await mainWindow.loadFile(path.join(__dirname, "launcher.html"));
-        throw error;
-      }
-      mainWindow.setTitle("hirrim");
-      return config;
-    });
-    ipcMain.handle("chamak:show-launcher", async () => {
-      await mainWindow.loadFile(path.join(__dirname, "launcher.html"));
-      mainWindow.setTitle("hirrim");
+    ipcMain.handle("chamak:retry-connect", () => {
+      loadServer();
+      return { ok: true };
     });
 
     createWindow();
@@ -281,10 +270,6 @@ if (!gotLock) {
     } catch {
       // no saved jobs yet
     }
-    globalShortcut.register("CommandOrControl+Shift+L", () => {
-      if (!mainWindow) return;
-      mainWindow.loadFile(path.join(__dirname, "launcher.html"));
-    });
   });
 }
 
@@ -293,7 +278,7 @@ app.on("before-quit", () => {
 });
 
 app.on("will-quit", () => {
-  globalShortcut.unregisterAll();
+  clearRetryTimer();
   clearJobTimers();
 });
 

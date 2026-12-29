@@ -14,56 +14,28 @@
 
       <header class="brand-block">
         <h1>ChaMak</h1>
-        <p id="brand-subtitle" class="subtitle">Kartal</p>
         <p class="location-pill">Konum: Ankara/Etlik</p>
       </header>
 
       <main class="app">
         <section id="login-view" class="panel login-panel">
-          <h2>Giriş</h2>
+          <h2>Hoş geldin</h2>
           <form id="login-form" autocomplete="off">
             <label>
-              Görünen ad
+              Adın ne?
               <input
                 id="username"
                 name="username"
                 type="text"
                 autocomplete="off"
                 maxlength="16"
-                placeholder="Kısa bir ad"
+                placeholder="Adını yaz"
                 required
               />
             </label>
-            <label>
-              Aile kodu
-              <input
-                id="family-code"
-                name="familyCode"
-                type="text"
-                autocomplete="off"
-                maxlength="16"
-                required
-              />
-            </label>
-            <label>
-              Sunucu adresi
-              <input
-                id="server-input"
-                name="server"
-                type="text"
-                inputmode="url"
-                autocomplete="url"
-                placeholder="http://127.0.0.1:3000"
-                required
-              />
-            </label>
-            <label>
-              Alt başlık
-              <select id="subtitle-select" name="subtitle"></select>
-            </label>
-            <p class="lead">E-posta veya kayıt yok. Kısa bir ad ve aile kodu yeter.</p>
+            <p class="lead">Sadece adını yaz, hemen sohbete gir.</p>
             <p id="login-error" class="error" hidden></p>
-            <button type="submit">Giriş yap</button>
+            <button type="submit">Sohbete Gir</button>
           </form>
         </section>
 
@@ -71,7 +43,6 @@
           <header class="chat-header">
             <div>
               <h2>ChaMak</h2>
-              <p id="chat-subtitle" class="subtitle">Kartal</p>
             </div>
             <div class="chat-header-right">
               <span class="location-text">Ankara/Etlik</span>

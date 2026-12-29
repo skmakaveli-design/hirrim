@@ -14,7 +14,6 @@ const DATA_DIR = process.env.DATA_DIR
   ? path.resolve(process.env.DATA_DIR)
   : path.join(__dirname, "data");
 const CREDENTIALS_PATH = path.join(DATA_DIR, "credentials.json");
-const FIRST_LOGIN_PATH = path.join(DATA_DIR, "ilk-giris.txt");
 const MESSAGES_PATH = path.join(DATA_DIR, "messages.json");
 const VOICE_DIR = path.join(DATA_DIR, "voice");
 const PHOTO_DIR = path.join(DATA_DIR, "photos");
@@ -55,25 +54,6 @@ function atomicWrite(filePath, contents) {
   fs.renameSync(tmp, filePath);
 }
 
-function hashSecret(secret, salt) {
-  const usedSalt = salt || crypto.randomBytes(16).toString("hex");
-  const hash = crypto.scryptSync(secret, usedSalt, 32).toString("hex");
-  return { salt: usedSalt, hash };
-}
-
-function secretsMatch(secret, salt, expectedHash) {
-  const actual = crypto.scryptSync(secret, salt, 32);
-  const expected = Buffer.from(expectedHash, "hex");
-  if (actual.length !== expected.length) return false;
-  return crypto.timingSafeEqual(actual, expected);
-}
-
-function randomFamilyCode() {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const bytes = crypto.randomBytes(6);
-  return [...bytes].map((byte) => alphabet[byte % alphabet.length]).join("");
-}
-
 function randomToken() {
   return crypto.randomBytes(32).toString("hex");
 }
@@ -94,31 +74,11 @@ function cleanDisplayName(value) {
   return name;
 }
 
-function writeFirstLoginFile(familyCode) {
-  const lines = [
-    "hirrim — aile kodu",
-    "Bu dosya yalnızca bu bilgisayarda durur.",
-    "Çocuklardan e-posta, telefon veya kayıt istenmez.",
-    "",
-    `Aile kodu: ${familyCode}`,
-    "",
-    "İki kişi bu kodu ve kısa bir görünen ad yazar.",
-    "Üçüncü bir görünen ad sohbete giremez.",
-    "Kodu değiştirmek için sunucuyu durdurun, data/credentials.json",
-    "dosyasını silin ve gerekirse CHAT_FAMILY_CODE ile yeniden başlatın.",
-    "Ayrıntı: README.md",
-    "",
-  ];
-  atomicWrite(FIRST_LOGIN_PATH, lines.join("\n"));
-}
-
 function persistRoom(room) {
   atomicWrite(
     CREDENTIALS_PATH,
     JSON.stringify(
       {
-        familyCodeSalt: room.salt,
-        familyCodeHash: room.hash,
         members: room.members,
       },
       null,
@@ -129,46 +89,24 @@ function persistRoom(room) {
 
 function loadOrCreateRoom() {
   ensureDataDir();
-  const envCode = String(process.env.CHAT_FAMILY_CODE || "").trim();
-
-  if (envCode) {
-    if (envCode.length < 4 || envCode.length > 16) {
-      throw new Error("CHAT_FAMILY_CODE 4 ile 16 karakter arasında olmalıdır.");
-    }
-    const hashed = hashSecret(envCode);
-    const members =
-      fs.existsSync(CREDENTIALS_PATH) &&
-      Array.isArray(JSON.parse(fs.readFileSync(CREDENTIALS_PATH, "utf8")).members)
-        ? JSON.parse(fs.readFileSync(CREDENTIALS_PATH, "utf8")).members
-            .map(cleanDisplayName)
-            .filter(Boolean)
-            .slice(0, 2)
-        : [];
-    const room = { salt: hashed.salt, hash: hashed.hash, members };
-    persistRoom(room);
-    writeFirstLoginFile(envCode);
-    return room;
-  }
 
   if (fs.existsSync(CREDENTIALS_PATH)) {
-    const parsed = JSON.parse(fs.readFileSync(CREDENTIALS_PATH, "utf8"));
-    if (parsed && parsed.familyCodeSalt && parsed.familyCodeHash) {
-      const members = Array.isArray(parsed.members)
-        ? parsed.members.map(cleanDisplayName).filter(Boolean).slice(0, 2)
-        : [];
-      return {
-        salt: String(parsed.familyCodeSalt),
-        hash: String(parsed.familyCodeHash),
-        members,
-      };
+    try {
+      const parsed = JSON.parse(fs.readFileSync(CREDENTIALS_PATH, "utf8"));
+      if (parsed && Array.isArray(parsed.members)) {
+        const members = parsed.members
+          .map(cleanDisplayName)
+          .filter(Boolean)
+          .slice(0, 2);
+        return { members };
+      }
+    } catch {
+      // fall through to create fresh room
     }
   }
 
-  const familyCode = randomFamilyCode();
-  const hashed = hashSecret(familyCode);
-  const room = { salt: hashed.salt, hash: hashed.hash, members: [] };
+  const room = { members: [] };
   persistRoom(room);
-  writeFirstLoginFile(familyCode);
   return room;
 }
 
@@ -506,15 +444,9 @@ app.post("/api/login", (req, res) => {
   }
 
   const displayName = cleanDisplayName(req.body?.name || req.body?.username);
-  const familyCode = String(req.body?.familyCode || req.body?.password || "").trim();
 
-  if (!displayName || !familyCode) {
-    res.status(400).json({ error: "Kısa bir görünen ad ve aile kodu gerekli." });
-    return;
-  }
-
-  if (!secretsMatch(familyCode, room.salt, room.hash)) {
-    res.status(401).json({ error: "Aile kodu hatalı." });
+  if (!displayName) {
+    res.status(400).json({ error: "Kısa bir ad yazın (2-16 karakter)." });
     return;
   }
 
@@ -542,7 +474,7 @@ app.post("/api/login", (req, res) => {
 
 app.post("/api/register", (_req, res) => {
   res.status(403).json({
-    error: "Kayıt yoktur. Görünen ad ve aile kodu ile girilir.",
+    error: "Kayıt yoktur. Sadece adınızla giriş yapabilirsiniz.",
   });
 });
 
@@ -903,11 +835,6 @@ server.listen(PORT, HOST, () => {
   console.log(`Yerel adres: http://127.0.0.1:${PORT}`);
   for (const address of addresses) {
     console.log(`Ağ adresi:   http://${address}:${PORT}`);
-  }
-  if (fs.existsSync(FIRST_LOGIN_PATH)) {
-    console.log(`Giriş bilgileri: ${FIRST_LOGIN_PATH}`);
-  } else {
-    console.log("Giriş bilgileri ortam değişkenlerinden alındı.");
   }
   console.log("Durdurmak için Ctrl+C.");
   startJobTimer();

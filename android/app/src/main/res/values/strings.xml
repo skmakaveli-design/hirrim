@@ -3,19 +3,7 @@
     <string name="app_name">hirrim</string>
     <string name="brand">hirrim</string>
     <string name="main_title">ChaMak</string>
-    <string name="eyebrow">Android istemcisi</string>
-    <string name="lead">Sunucu adresini yazın. Bu uygulama yalnızca iki kişilik sohbete bağlanır.</string>
-    <string name="location_label">Konum</string>
-    <string name="location_value">Ankara/Etlik</string>
-    <string name="subtitle_label">Alt başlık</string>
-    <string name="server_label">Sunucu adresi</string>
-    <string name="server_hint">http://192.168.1.20:3000</string>
-    <string name="connect">Bağlan</string>
-    <string name="change_server">Sunucu</string>
-    <string-array name="subtitles">
-        <item>Kartal</item>
-        <item>Kürşad Efe</item>
-        <item>Aize</item>
-        <item>Şerife Mina</item>
-    </string-array>
+    <string name="connecting_text">Sunucuya bağlanılıyor…</string>
+    <string name="waking_text">Sunucu uyanıyor veya bağlantı yok. Birkaç saniye içinde otomatik tekrar denenecek…</string>
+    <string name="retry_button">Şimdi dene</string>
 </resources>

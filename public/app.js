@@ -1,19 +1,14 @@
 (() => {
-  const SUBTITLES = ["Kartal", "Kürşad Efe", "Aize", "Şerife Mina"];
-  const DEFAULT_SUBTITLE = "Kartal";
-  const SUBTITLE_KEY = "chamak-subtitle";
-  const SERVER_KEY = "chamak-server";
+  const DEFAULT_SERVER = "https://hirrim.onrender.com";
+  const TOKEN_KEY = "hirrim-token";
+  const USER_KEY = "hirrim-user";
+  const PEER_KEY = "hirrim-peer";
 
   const loginView = document.getElementById("login-view");
   const chatView = document.getElementById("chat-view");
   const loginForm = document.getElementById("login-form");
   const loginError = document.getElementById("login-error");
   const usernameInput = document.getElementById("username");
-  const familyCodeInput = document.getElementById("family-code");
-  const serverInput = document.getElementById("server-input");
-  const subtitleSelect = document.getElementById("subtitle-select");
-  const brandSubtitle = document.getElementById("brand-subtitle");
-  const chatSubtitle = document.getElementById("chat-subtitle");
   const peerName = document.getElementById("peer-name");
   const presence = document.getElementById("presence");
   const messagesEl = document.getElementById("messages");
@@ -48,15 +43,19 @@
   const remoteVideo = document.getElementById("remote-video");
 
   const params = new URLSearchParams(location.search);
+  const serverOrigin =
+    location.protocol === "http:" || location.protocol === "https:"
+      ? location.origin
+      : DEFAULT_SERVER;
 
   const state = {
-    token: sessionStorage.getItem("chamak-token") || "",
-    username: sessionStorage.getItem("chamak-user") || "",
-    peer: sessionStorage.getItem("chamak-peer") || "",
-    server: "",
-    subtitle: DEFAULT_SUBTITLE,
+    token: localStorage.getItem(TOKEN_KEY) || "",
+    username: localStorage.getItem(USER_KEY) || "",
+    peer: localStorage.getItem(PEER_KEY) || "",
+    server: serverOrigin,
     socket: null,
     reconnectTimer: null,
+    restoreTimer: null,
     recorder: null,
     recordChunks: [],
     recordStream: null,
@@ -70,58 +69,6 @@
   const rtcConfig = {
     iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
   };
-
-  function fillSubtitleSelect(select) {
-    select.innerHTML = "";
-    for (const name of SUBTITLES) {
-      const option = document.createElement("option");
-      option.value = name;
-      option.textContent = name;
-      select.appendChild(option);
-    }
-  }
-
-  function readStoredSubtitle() {
-    const fromQuery = params.get("subtitle");
-    if (fromQuery && SUBTITLES.includes(fromQuery)) return fromQuery;
-    const stored = localStorage.getItem(SUBTITLE_KEY);
-    if (stored && SUBTITLES.includes(stored)) return stored;
-    return DEFAULT_SUBTITLE;
-  }
-
-  function applySubtitle(name) {
-    const subtitle = SUBTITLES.includes(name) ? name : DEFAULT_SUBTITLE;
-    state.subtitle = subtitle;
-    localStorage.setItem(SUBTITLE_KEY, subtitle);
-    brandSubtitle.textContent = subtitle;
-    chatSubtitle.textContent = subtitle;
-    subtitleSelect.value = subtitle;
-    document.title = "hirrim";
-  }
-
-  function normalizeServer(value) {
-    let next = String(value || "").trim();
-    if (!next) next = location.origin;
-    if (!/^https?:\/\//i.test(next)) next = `http://${next}`;
-    return next.replace(/\/+$/, "");
-  }
-
-  function readStoredServer() {
-    const fromQuery = params.get("server");
-    if (fromQuery) return normalizeServer(fromQuery);
-    const stored = localStorage.getItem(SERVER_KEY);
-    if (stored) return normalizeServer(stored);
-    if (location.protocol === "http:" || location.protocol === "https:") {
-      return location.origin;
-    }
-    return "http://127.0.0.1:3000";
-  }
-
-  function applyServer(value) {
-    state.server = normalizeServer(value);
-    localStorage.setItem(SERVER_KEY, state.server);
-    serverInput.value = state.server;
-  }
 
   function apiUrl(path) {
     return `${state.server}${path}`;
@@ -235,7 +182,6 @@
   function showLogin() {
     chatView.hidden = true;
     loginView.hidden = false;
-    familyCodeInput.value = "";
     messagesEl.innerHTML = "";
     peerName.textContent = "Karşı taraf";
     presence.textContent = "Bağlantı kuruluyor…";
@@ -259,20 +205,18 @@
     state.token = payload.token;
     state.username = payload.username;
     state.peer = payload.peer;
-    sessionStorage.setItem("chamak-token", state.token);
-    sessionStorage.setItem("chamak-user", state.username);
-    sessionStorage.setItem("chamak-peer", state.peer);
-    sessionStorage.setItem("chamak-session-server", state.server);
+    localStorage.setItem(TOKEN_KEY, state.token);
+    localStorage.setItem(USER_KEY, state.username);
+    localStorage.setItem(PEER_KEY, state.peer);
   }
 
   function clearSession() {
     state.token = "";
     state.username = "";
     state.peer = "";
-    sessionStorage.removeItem("chamak-token");
-    sessionStorage.removeItem("chamak-user");
-    sessionStorage.removeItem("chamak-peer");
-    sessionStorage.removeItem("chamak-session-server");
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    localStorage.removeItem(PEER_KEY);
   }
 
   function wsUrl() {
@@ -327,63 +271,122 @@
 
     socket.addEventListener("close", () => {
       if (state.socket === socket) state.socket = null;
-      if (!state.token) return;
+      if (!state.token && !state.username) return;
       presence.textContent = "Bağlantı koptu, yeniden deneniyor…";
       presence.classList.remove("online");
       clearTimeout(state.reconnectTimer);
-      state.reconnectTimer = setTimeout(connectSocket, 1200);
+      state.reconnectTimer = setTimeout(async () => {
+        if (!state.username) return;
+        try {
+          const check = await fetch(apiUrl("/api/me"), {
+            headers: { Authorization: `Bearer ${state.token}` },
+          });
+          if (check.ok) {
+            connectSocket();
+            return;
+          }
+          if (check.status === 401) {
+            const relogin = await fetch(apiUrl("/api/login"), {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ name: state.username }),
+            });
+            if (relogin.ok) {
+              const payload = await relogin.json();
+              saveSession(payload);
+              connectSocket();
+              loadJobs();
+              return;
+            }
+          }
+        } catch {
+          // server waking up; retry again
+        }
+        connectSocket();
+      }, 2500);
     });
   }
 
   async function restoreSession() {
-    const sessionServer = sessionStorage.getItem("chamak-session-server");
-    if (sessionServer) applyServer(sessionServer);
-    if (!state.token) {
+    clearTimeout(state.restoreTimer);
+    document.title = "hirrim";
+    if (!state.token && !state.username) {
       showLogin();
       return;
     }
-    try {
-      const response = await fetch(apiUrl("/api/me"), {
-        headers: { Authorization: `Bearer ${state.token}` },
-      });
-      if (!response.ok) throw new Error("oturum yok");
-      const payload = await response.json();
-      state.username = payload.username;
-      state.peer = payload.peer;
-      showChat();
-      connectSocket();
-      prepareNotifications();
-      loadJobs();
-    } catch {
-      clearSession();
-      showLogin();
+
+    if (state.token) {
+      try {
+        const response = await fetch(apiUrl("/api/me"), {
+          headers: { Authorization: `Bearer ${state.token}` },
+        });
+        if (response.ok) {
+          const payload = await response.json();
+          state.username = payload.username;
+          state.peer = payload.peer;
+          localStorage.setItem(USER_KEY, state.username);
+          localStorage.setItem(PEER_KEY, state.peer);
+          showChat();
+          connectSocket();
+          prepareNotifications();
+          loadJobs();
+          return;
+        }
+      } catch {
+        // Network error / Render waking up
+      }
     }
+
+    if (state.username) {
+      try {
+        const response = await fetch(apiUrl("/api/login"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: state.username }),
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (response.ok) {
+          saveSession(payload);
+          showChat();
+          connectSocket();
+          prepareNotifications();
+          loadJobs();
+          return;
+        }
+        if (response.status === 400 || response.status === 403) {
+          clearSession();
+          showLogin();
+          showError(loginError, payload.error || "Giriş yapılamadı.");
+          return;
+        }
+      } catch {
+        // Render waking up: keep saved name and retry shortly
+        showLogin();
+        usernameInput.value = state.username;
+        showError(loginError, "Sunucu uyanıyor, birkaç saniye içinde otomatik bağlanacak…");
+        state.restoreTimer = setTimeout(restoreSession, 3000);
+        return;
+      }
+    }
+
+    clearSession();
+    showLogin();
   }
 
-  fillSubtitleSelect(subtitleSelect);
-  applySubtitle(readStoredSubtitle());
-  applyServer(readStoredServer());
   if (params.get("embed") === "1") {
     document.body.classList.add("embed");
   }
 
-  subtitleSelect.addEventListener("change", () => applySubtitle(subtitleSelect.value));
-  serverInput.addEventListener("change", () => applyServer(serverInput.value));
-
   loginForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    clearTimeout(state.restoreTimer);
     showError(loginError, "");
-    applyServer(serverInput.value);
-    applySubtitle(subtitleSelect.value);
     try {
-      const health = await fetch(apiUrl("/api/health"));
-      if (!health.ok) throw new Error("health");
       const response = await fetch(apiUrl("/api/login"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: usernameInput.value,
-          familyCode: familyCodeInput.value,
         }),
       });
       const payload = await response.json().catch(() => ({}));
@@ -397,7 +400,7 @@
       prepareNotifications();
       loadJobs();
     } catch {
-      showError(loginError, "Sunucuya bağlanılamadı. Adresi kontrol edin.");
+      showError(loginError, "Sunucuya bağlanılamadı. Biraz sonra tekrar dene.");
     }
   });
 

@@ -8,7 +8,7 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win portable --x64"
+    "dist:win": "electron-builder --win portable --x64 -c.compression=maximum"
   },
   "build": {
     "appId": "app.hirrim.desktop",
@@ -17,19 +17,19 @@
     "directories": {
       "output": "dist"
     },
-    "compression": "store",
+    "compression": "maximum",
     "files": [
       "main.js",
       "preload.js",
-      "launcher.html",
-      "launcher.js",
-      "launcher.css"
+      "loading.html"
     ],
     "win": {
       "target": [
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "artifactName": "hirrim.exe",
